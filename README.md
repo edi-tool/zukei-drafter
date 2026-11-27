@@ -135,4 +135,4 @@ npm run test:e2e         # 実ブラウザでのUI・PNG出力テスト
 
 ## ライセンス
 
-MIT License（[LICENSE](./LICENSE) を参照）。
+Apache License 2.0（[LICENSE](./LICENSE) を参照）。
