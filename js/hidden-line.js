@@ -1,3 +1,10 @@
+/*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 ISHIKAWA, Natsuki
+Project: edi-tool
+Source: https://github.com/edi-tool
+Applies to original code; third-party materials and separately licensed content retain their terms.
+*/
 // Hidden-line classification for convex polyhedra: a face is front-facing
 // when its outward normal points toward the viewer (along the exact
 // projection direction from projections.viewDirectionOf), and an edge is

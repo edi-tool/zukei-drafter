@@ -1,3 +1,10 @@
+/*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 ISHIKAWA, Natsuki
+Project: edi-tool
+Source: https://github.com/edi-tool
+Applies to original code; third-party materials and separately licensed content retain their terms.
+*/
 // Circles projected through a linear 3D->2D map.
 // The 3D circle  C + r*cos(t)*u + r*sin(t)*w  maps to the 2D curve
 //   E(t) = L(C) + cos(t)*A + sin(t)*B,  A = L(r*u), B = L(r*w),

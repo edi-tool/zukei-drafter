@@ -1,3 +1,10 @@
+/*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 ISHIKAWA, Natsuki
+Project: edi-tool
+Source: https://github.com/edi-tool
+Applies to original code; third-party materials and separately licensed content retain their terms.
+*/
 // Form state <-> URL hash. Pure (no DOM) so it is unit tested under Node.
 // State is a flat { key: string } map; only keys whose value differs from the
 // defaults are written, which keeps shared links short and readable.

@@ -1,3 +1,10 @@
+/*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 ISHIKAWA, Natsuki
+Project: edi-tool
+Source: https://github.com/edi-tool
+Applies to original code; third-party materials and separately licensed content retain their terms.
+*/
 // Dimension / annotation layout for 2D figures: vertex names, edge lengths
 // (plain labels or dimension lines with arrows) and interior angles (arc +
 // label). Pure functions: no DOM access, so this module is unit-testable

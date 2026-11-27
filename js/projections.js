@@ -1,3 +1,10 @@
+/*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 ISHIKAWA, Natsuki
+Project: edi-tool
+Source: https://github.com/edi-tool
+Applies to original code; third-party materials and separately licensed content retain their terms.
+*/
 // Pure 3D -> 2D projection functions. Each projection is a LINEAR map of
 // (x, y, z), which is what lets ellipse.js turn a 3D circle into an exact 2D
 // ellipse (an affine/linear image of a circle is always an ellipse).

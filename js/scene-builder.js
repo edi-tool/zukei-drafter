@@ -1,3 +1,10 @@
+/*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 ISHIKAWA, Natsuki
+Project: edi-tool
+Source: https://github.com/edi-tool
+Applies to original code; third-party materials and separately licensed content retain their terms.
+*/
 // Bridges geometry2d / geometry3d / projections / hidden-line / curved-solids
 // into the plain-data "scene" consumed by render-svg.js. Pure functions: no
 // DOM access, so this module is unit-testable under Node.

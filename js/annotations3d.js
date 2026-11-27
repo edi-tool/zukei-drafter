@@ -1,3 +1,10 @@
+/*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 ISHIKAWA, Natsuki
+Project: edi-tool
+Source: https://github.com/edi-tool
+Applies to original code; third-party materials and separately licensed content retain their terms.
+*/
 // 3D dimension annotations: labels one representative edge per axis for a
 // polyhedron (see geometry3d.js `dimensions`: width/height/depth or a single
 // base edge + height, chosen because a solid has many edges of the same

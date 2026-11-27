@@ -1,3 +1,10 @@
+/*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 ISHIKAWA, Natsuki
+Project: edi-tool
+Source: https://github.com/edi-tool
+Applies to original code; third-party materials and separately licensed content retain their terms.
+*/
 // SVG -> Canvas -> PNG export, plus plain SVG download. Browser-only (uses
 // Image/Canvas/Blob), so it is covered by tests/e2e rather than node:test.
 

@@ -1,3 +1,10 @@
+/*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 ISHIKAWA, Natsuki
+Project: edi-tool
+Source: https://github.com/edi-tool
+Applies to original code; third-party materials and separately licensed content retain their terms.
+*/
 // UI wiring only: reads form state, validates it, calls the pure
 // geometry/scene modules, and renders the resulting SVG. No geometry math here.
 import {

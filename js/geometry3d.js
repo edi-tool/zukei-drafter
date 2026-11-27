@@ -1,3 +1,10 @@
+/*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 ISHIKAWA, Natsuki
+Project: edi-tool
+Source: https://github.com/edi-tool
+Applies to original code; third-party materials and separately licensed content retain their terms.
+*/
 // Pure 3D shape data generation. No DOM / SVG / projection dependencies.
 // Convention: X = width, Y = height (up), Z = depth. Solids rest on y = 0.
 // Polyhedron faces are wound counter-clockwise when viewed from outside, so

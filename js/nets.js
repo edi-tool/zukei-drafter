@@ -1,3 +1,10 @@
+/*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 ISHIKAWA, Natsuki
+Project: edi-tool
+Source: https://github.com/edi-tool
+Applies to original code; third-party materials and separately licensed content retain their terms.
+*/
 // Nets (展開図) of solids as flat 2D data, in logical units (y up). Pure
 // functions: no DOM access, so this module is unit-testable under Node.
 //

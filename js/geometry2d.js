@@ -1,3 +1,10 @@
+/*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 ISHIKAWA, Natsuki
+Project: edi-tool
+Source: https://github.com/edi-tool
+Applies to original code; third-party materials and separately licensed content retain their terms.
+*/
 // Pure 2D geometry calculations. No DOM / SVG dependencies.
 // All angles in these public APIs are in degrees unless noted otherwise.
 

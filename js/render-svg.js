@@ -1,3 +1,10 @@
+/*
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 ISHIKAWA, Natsuki
+Project: edi-tool
+Source: https://github.com/edi-tool
+Applies to original code; third-party materials and separately licensed content retain their terms.
+*/
 // Builds SVG markup (as a string) from a plain-data "scene" description.
 // Kept string-based (rather than direct DOM manipulation) so it can be unit
 // tested under Node and so the exact markup fed into PNG export is known.
