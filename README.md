@@ -136,3 +136,5 @@ npm run test:e2e         # 実ブラウザでのUI・PNG出力テスト
 ## ライセンス
 
 Apache License 2.0（[LICENSE](./LICENSE) を参照）。
+
+独自のマニュアル・解説記事は [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)、名称・ロゴは All Rights Reserved とします。第三者の著作物には各ライセンスが適用されます。開発元は [NOTICE](NOTICE) を参照してください。
