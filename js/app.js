@@ -22,7 +22,7 @@ import {
 } from './geometry2d.js';
 import { NET_FACTORIES } from './nets.js';
 import { renderSvgString } from './render-svg.js';
-import { buildScene2D, buildScene3D, buildSceneCircular, buildSceneNet } from './scene-builder.js';
+import { buildScene2D, buildScene3D, buildSceneCircular, buildSceneNet, PX_PER_MM } from './scene-builder.js';
 import { downloadSvg, downloadPng, svgToPngBlob } from './export-png.js';
 import { encodeState, decodeState } from './url-state.js';
 
@@ -145,8 +145,24 @@ function buildSliders() {
     const range = Object.assign(document.createElement('input'), { type: 'range', min, max, step, tabIndex: -1 });
     range.className = 'slider';
     range.setAttribute('aria-hidden', 'true');
+    const snap = Number(input.dataset.snap) || 0;
+    if (snap) {
+      // Tick marks at the common angles, and a gentle pull toward them while dragging.
+      const list = document.createElement('datalist');
+      list.id = `${input.id}-ticks`;
+      for (let v = Math.ceil(Number(min) / snap) * snap; v <= Number(max); v += snap) {
+        list.append(Object.assign(document.createElement('option'), { value: String(v) }));
+      }
+      range.setAttribute('list', list.id);
+      range.after(list);
+    }
     range.addEventListener('input', () => {
-      input.value = range.value;
+      let v = Number(range.value);
+      if (snap) {
+        const near = Math.round(v / snap) * snap;
+        if (Math.abs(v - near) <= snap * 0.15 && near >= Number(min) && near <= Number(max)) v = near;
+      }
+      input.value = String(v);
     });
     const pair = document.createElement('div');
     pair.className = 'slider-pair';
@@ -170,10 +186,22 @@ function syncSliders() {
 // number field without a slider gets large −/+ buttons. Holding a button repeats.
 const STEPPER_SKIP = new Set(['png-custom-width']);
 
-function nudge(input, direction) {
-  const step = Number(input.dataset.nudge || (Number(input.step) >= 1 ? input.step : 1));
+/** Step used by −/+ and the arrow keys: 1 for lengths (their `step` is 0.1 for typing). */
+function nudgeStep(input) {
+  return Number(input.dataset.nudge || (Number(input.step) >= 1 ? input.step : 1));
+}
+
+/**
+ * Move to the next multiple of `step` in `direction` (snap): 40.3 + → 41, − → 40.
+ * `multiplier` scales the step (Shift = ×10, Alt = ×0.1 from the keyboard).
+ */
+function nudge(input, direction, multiplier = 1) {
+  const step = nudgeStep(input) * multiplier;
   const current = readNumber(input);
-  let value = (Number.isFinite(current) ? current : 0) + direction * step;
+  const base = Number.isFinite(current) ? current : 0;
+  const k = base / step;
+  const snapped = Math.abs(k - Math.round(k)) < 1e-9 ? Math.round(k) : direction > 0 ? Math.floor(k) : Math.ceil(k);
+  let value = (snapped + direction) * step;
   if (input.min !== '') value = Math.max(Number(input.min), value);
   if (input.max !== '') value = Math.min(Number(input.max), value);
   input.value = String(Number(value.toFixed(6)));
@@ -216,6 +244,17 @@ function addStepper(input) {
   const minus = button(-1);
   minus.classList.add('stepper-minus');
   wrap.append(input, minus, button(1));
+}
+
+// Arrow keys in number fields: same step and snapping as the −/+ buttons
+// (the native step of 0.1 is too fine for lengths). Shift = ×10, Alt = ×0.1.
+function onNumberKeydown(event) {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || input.type !== 'number' || input.readOnly) return;
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+  if (event.ctrlKey || event.metaKey) return;
+  event.preventDefault();
+  nudge(input, event.key === 'ArrowUp' ? 1 : -1, event.shiftKey ? 10 : event.altKey ? 0.1 : 1);
 }
 
 function buildSteppers(root = document) {
@@ -352,8 +391,72 @@ function writeUrlState() {
   urlTimer = setTimeout(writeUrlStateNow, 250);
 }
 
-function writeUrlStateNow() {
-  const hash = encodeState(collectState(), defaults);
+// ---------- undo / redo ----------
+// Snapshots of the whole form, recorded at the same debounced moments as the URL
+// (so one drag of a slider or one typed number is one step).
+const undoStack = [];
+const redoStack = [];
+const UNDO_LIMIT = 100;
+let lastSnapshot = null;
+
+function recordSnapshot(state) {
+  const key = JSON.stringify(state);
+  if (key === lastSnapshot) return;
+  if (lastSnapshot !== null) {
+    undoStack.push(lastSnapshot);
+    if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+    redoStack.length = 0;
+  }
+  lastSnapshot = key;
+  updateUndoButtons();
+}
+
+function updateUndoButtons() {
+  if (!$('btn-undo')) return;
+  $('btn-undo').disabled = undoStack.length === 0;
+  $('btn-redo').disabled = redoStack.length === 0;
+}
+
+function restoreSnapshot(key) {
+  clearTimeout(urlTimer);
+  delete $('general-edges').dataset.edited;
+  restoring = true;
+  applyState(JSON.parse(key));
+  restoring = false;
+  lastSnapshot = key;
+  setMode(mode);
+  syncVisibility();
+  render();
+  writeUrlStateNow(true);
+  updateUndoButtons();
+}
+
+function undo() {
+  flushPendingSnapshot();
+  if (!undoStack.length) return;
+  redoStack.push(lastSnapshot);
+  restoreSnapshot(undoStack.pop());
+}
+
+function redo() {
+  flushPendingSnapshot();
+  if (!redoStack.length) return;
+  undoStack.push(lastSnapshot);
+  restoreSnapshot(redoStack.pop());
+}
+
+/** Record an edit that is still waiting for the debounce, so undo goes back past it. */
+function flushPendingSnapshot() {
+  if (!urlTimer) return;
+  clearTimeout(urlTimer);
+  writeUrlStateNow();
+}
+
+function writeUrlStateNow(skipSnapshot = false) {
+  urlTimer = 0;
+  const state = collectState();
+  if (!skipSnapshot) recordSnapshot(state);
+  const hash = encodeState(state, defaults);
   const url = location.pathname + location.search + (hash ? `#${hash}` : '');
   if (url !== location.pathname + location.search + location.hash) history.replaceState(null, '', url);
 }
@@ -392,8 +495,19 @@ function currentStyle() {
     stroke: $('style-stroke').value,
     strokeWidth: strokeWidth > 0 ? strokeWidth : 2,
     fill,
+    fixedScale: realScaleMm() ? realScaleMm() * PX_PER_MM : null,
   };
 }
+
+/** mm per input unit in 実寸 mode, or null (自動 mode / invalid input). */
+function realScaleMm() {
+  if ($('size-mode').value !== 'real') return null;
+  const mm = readNumber($('scale-mm'));
+  return mm > 0 && mm <= 100 ? mm : null;
+}
+
+const pxToMm = (px) => (px * 25.4) / 96;
+const fmtMm = (px) => `${+pxToMm(px).toFixed(1)}`;
 
 // ---------- 2D ----------
 
@@ -729,11 +843,23 @@ function render() {
       );
     }
   }
-  current = scene ? { svg: renderSvgString(scene), width: scene.width, height: scene.height } : null;
+  const real = Boolean(realScaleMm());
+  // 実寸 selected but the scale is unusable: never fall back to auto fit silently.
+  const badScale = $('size-mode').value === 'real' && !real;
+  if (badScale) scene = null;
+  current = scene
+    ? { svg: renderSvgString(scene, { physicalSize: real }), width: scene.width, height: scene.height, real }
+    : null;
   $('preview').innerHTML = current
     ? current.svg
-    : '<p class="preview-empty">図形を描けません。左側の赤いメッセージの項目を確認してください。</p>';
-  $('preview-caption').textContent = current ? `${figureName()}（${current.width} × ${current.height} px 基準）` : '';
+    : badScale
+      ? '<p class="preview-empty">縮尺（入力値 1 = ○ mm）には 0 より大きく 100 以下の数を入れてください。</p>'
+      : '<p class="preview-empty">図形を描けません。左側の赤いメッセージの項目を確認してください。</p>';
+  $('preview-caption').textContent = !current
+    ? ''
+    : current.real
+      ? `${figureName()}（実寸 ${fmtMm(current.width)} × ${fmtMm(current.height)} mm）`
+      : `${figureName()}（${current.width} × ${current.height} px 基準）`;
   markInvalidFields();
   updateExportInfo();
   writeUrlState();
@@ -741,6 +867,13 @@ function render() {
 
 function pngSize() {
   if (!current) return null;
+  if (current.real) {
+    const dpi = Number($('png-dpi').value);
+    const width = Math.round((current.width / 96) * dpi);
+    const height = Math.round((current.height / 96) * dpi);
+    const ok = (v) => v >= 16 && v <= MAX_PNG_SIDE;
+    return ok(width) && ok(height) ? { width, height, dpi } : null;
+  }
   const choice = $('png-resolution').value;
   const width =
     choice === 'custom'
@@ -752,7 +885,11 @@ function pngSize() {
 }
 
 function updateExportInfo() {
-  $('png-custom-width-field').hidden = $('png-resolution').value !== 'custom';
+  const real = $('size-mode').value === 'real';
+  $('scale-mm-field').hidden = !real;
+  $('png-dpi-field').hidden = !real;
+  $('png-resolution-field').hidden = real;
+  $('png-custom-width-field').hidden = real || $('png-resolution').value !== 'custom';
   const size = pngSize();
   $('btn-save-svg').disabled = !current;
   $('btn-copy-png').disabled = !size;
@@ -762,7 +899,9 @@ function updateExportInfo() {
   } else if (!size) {
     $('png-size-info').textContent = `出力サイズは縦横とも16〜${MAX_PNG_SIDE}pxの範囲になるよう指定してください。`;
   } else {
-    $('png-size-info').textContent = `出力サイズ: ${size.width} × ${size.height} px`;
+    $('png-size-info').textContent = size.dpi
+      ? `出力サイズ: ${size.width} × ${size.height} px（${size.dpi} dpi で ${fmtMm(current.width)} × ${fmtMm(current.height)} mm）`
+      : `出力サイズ: ${size.width} × ${size.height} px`;
   }
 }
 
@@ -840,6 +979,23 @@ function wireEvents() {
   // Phones: jump past the settings to the save buttons (a #fragment link would clobber the URL state).
   $('btn-jump-save').addEventListener('click', () => $('export-bar').scrollIntoView({ behavior: 'smooth' }));
 
+  $('btn-undo').addEventListener('click', undo);
+  $('btn-redo').addEventListener('click', redo);
+  for (const root of formRoots()) root.addEventListener('keydown', onNumberKeydown);
+
+  // Ctrl/Cmd+Z = undo, Ctrl/Cmd+Shift+Z or Ctrl+Y = redo (whole form, not one field).
+  document.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === 'z' && !event.shiftKey) {
+      event.preventDefault();
+      undo();
+    } else if ((key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey)) {
+      event.preventDefault();
+      redo();
+    }
+  });
+
   // Ctrl/Cmd+S saves the PNG instead of the page.
   document.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 's') {
@@ -860,6 +1016,7 @@ function wireEvents() {
         outputWidth: size.width,
         outputHeight: size.height,
         background: $('png-background').value,
+        dpi: size.dpi,
       });
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
       flashDone($('btn-copy-png'), 'コピーしました', `PNG（${size.width} × ${size.height} px）をコピーしました`);
@@ -905,7 +1062,7 @@ function wireEvents() {
     try {
       await downloadPng(
         current.svg,
-        { outputWidth: size.width, outputHeight: size.height, background: $('png-background').value },
+        { outputWidth: size.width, outputHeight: size.height, background: $('png-background').value, dpi: size.dpi },
         `${fileBaseName()}.png`,
       );
     } catch (err) {

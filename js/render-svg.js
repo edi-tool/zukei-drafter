@@ -65,14 +65,20 @@ function renderItem(item) {
 
 /**
  * @param {{width:number, height:number, background?:string, items:object[]}} scene
+ * @param {{physicalSize?: boolean}} [options] with `physicalSize`, width/height
+ *   are written in mm (96 user units = 1 in), so Illustrator / InDesign / Word
+ *   place the figure at its real printed size. The viewBox is unchanged.
  * @returns {string} standalone SVG markup
  */
-export function renderSvgString(scene) {
+export function renderSvgString(scene, { physicalSize = false } = {}) {
   const { width, height, background = 'none', items } = scene;
   const bg =
     background && background !== 'none'
       ? `<rect x="0" y="0" width="${width}" height="${height}" fill="${escapeAttr(background)}" />`
       : '';
   const body = items.map(renderItem).join('\n  ');
-  return `<svg xmlns="${SVG_NS}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n  ${bg}\n  ${body}\n</svg>`;
+  const mm = (px) => `${+((px * 25.4) / 96).toFixed(3)}mm`;
+  const w = physicalSize ? mm(width) : width;
+  const h = physicalSize ? mm(height) : height;
+  return `<svg xmlns="${SVG_NS}" width="${w}" height="${h}" viewBox="0 0 ${width} ${height}">\n  ${bg}\n  ${body}\n</svg>`;
 }

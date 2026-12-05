@@ -389,6 +389,92 @@ try {
     assert.match(await readFile(await download.path(), 'utf8'), /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
   });
 
+  await check('実寸 mode: mm-sized SVG, size ratio kept, PNG carries its dpi', async () => {
+    await page.click('.mode-btn[data-mode="2d"]');
+    await choose('shape2d-type', 'rectangle');
+    await choose('size-mode', 'real');
+    assert.equal(await page.isVisible('#png-dpi-field'), true);
+    assert.equal(await page.isVisible('#png-resolution-field'), false);
+    const mmWidth = () => page.$eval('#preview svg', (s) => s.getAttribute('width'));
+    const before = parseFloat(await mmWidth());
+    assert.match(await mmWidth(), /mm$/);
+    await set('#scale-mm', 2);
+    const after = parseFloat(await mmWidth());
+    assert.ok(Math.abs(after - 2 * before + 0) < 20, `${before} -> ${after}`);
+    await choose('png-dpi', '600');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#btn-save-png')]);
+    const buf = await readFile(await download.path());
+    const at = buf.indexOf('pHYs');
+    assert.ok(at > 0, 'pHYs chunk present');
+    assert.equal(buf.readUInt32BE(at + 4), Math.round(600 / 0.0254));
+    const info = await page.locator('#png-size-info').innerText();
+    assert.match(info, /600 dpi/);
+    await set('#scale-mm', 1);
+    await choose('size-mode', 'fit');
+    assert.equal(await page.isVisible('#png-resolution-field'), true);
+    assert.doesNotMatch(await mmWidth(), /mm$/);
+  });
+
+  await check('実寸 mode: an invalid scale blocks saving instead of falling back to auto fit', async () => {
+    await choose('size-mode', 'real');
+    await set('#scale-mm', 0);
+    assert.equal(await page.isDisabled('#btn-save-png'), true);
+    assert.equal(await page.isDisabled('#btn-save-svg'), true);
+    assert.match(await page.locator('#preview').innerText(), /縮尺/);
+    await set('#scale-mm', 1);
+    assert.equal(await page.isDisabled('#btn-save-png'), false);
+    await choose('size-mode', 'fit');
+  });
+
+  await check('adjust: −/+ and arrow keys snap to whole steps; Shift = ×10', async () => {
+    await page.click('.mode-btn[data-mode="2d"]');
+    await choose('shape2d-type', 'rectangle');
+    await set('#rect-width', 40.3);
+    await page.click('#rect-width ~ .stepper-btn:not(.stepper-minus)');
+    assert.equal(await page.inputValue('#rect-width'), '41');
+    await page.focus('#rect-width');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.inputValue('#rect-width'), '40');
+    await page.keyboard.press('Shift+ArrowUp');
+    assert.equal(await page.inputValue('#rect-width'), '50');
+    await page.keyboard.press('Alt+ArrowUp');
+    assert.equal(await page.inputValue('#rect-width'), '50.1');
+  });
+
+  await check('adjust: angle sliders snap to multiples of 15° and show ticks', async () => {
+    await choose('shape2d-type', 'parallelogram');
+    const slider = page.locator('#para-angle').locator('xpath=following-sibling::input[@type="range"]');
+    assert.ok(await slider.getAttribute('list'));
+    await slider.evaluate((r) => {
+      r.value = '46';
+      r.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    assert.equal(await page.inputValue('#para-angle'), '45');
+    await slider.evaluate((r) => {
+      r.value = '52';
+      r.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    assert.equal(await page.inputValue('#para-angle'), '52');
+  });
+
+  await check('undo / redo restore the whole form (buttons and Ctrl+Z)', async () => {
+    await page.waitForTimeout(400);
+    await set('#para-base', 77);
+    await page.waitForTimeout(400);
+    await set('#para-base', 88);
+    await page.click('#btn-undo');
+    assert.equal(await page.inputValue('#para-base'), '77');
+    await page.click('body');
+    await page.keyboard.press('Control+z');
+    assert.notEqual(await page.inputValue('#para-base'), '77');
+    await page.click('#btn-redo');
+    assert.equal(await page.inputValue('#para-base'), '77');
+    await page.click('.mode-btn[data-mode="3d"]');
+    await page.waitForTimeout(400);
+    await page.click('#btn-undo');
+    assert.equal(await page.getAttribute('.mode-btn[data-mode="2d"]', 'aria-selected'), 'true');
+  });
+
   await check('UI: triangle presets, invalid-field highlight and empty-preview message', async () => {
     await page.click('.mode-btn[data-mode="2d"]');
     await choose('shape2d-type', 'triangle');
