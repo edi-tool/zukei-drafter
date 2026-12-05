@@ -389,6 +389,32 @@ try {
     assert.match(await readFile(await download.path(), 'utf8'), /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
   });
 
+  await check('実寸 mode: mm-sized SVG, size ratio kept, PNG carries its dpi', async () => {
+    await page.click('.mode-btn[data-mode="2d"]');
+    await choose('shape2d-type', 'rectangle');
+    await choose('size-mode', 'real');
+    assert.equal(await page.isVisible('#png-dpi-field'), true);
+    assert.equal(await page.isVisible('#png-resolution-field'), false);
+    const mmWidth = () => page.$eval('#preview svg', (s) => s.getAttribute('width'));
+    const before = parseFloat(await mmWidth());
+    assert.match(await mmWidth(), /mm$/);
+    await set('#scale-mm', 2);
+    const after = parseFloat(await mmWidth());
+    assert.ok(Math.abs(after - 2 * before + 0) < 20, `${before} -> ${after}`);
+    await choose('png-dpi', '600');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#btn-save-png')]);
+    const buf = await readFile(await download.path());
+    const at = buf.indexOf('pHYs');
+    assert.ok(at > 0, 'pHYs chunk present');
+    assert.equal(buf.readUInt32BE(at + 4), Math.round(600 / 0.0254));
+    const info = await page.locator('#png-size-info').innerText();
+    assert.match(info, /600 dpi/);
+    await set('#scale-mm', 1);
+    await choose('size-mode', 'fit');
+    assert.equal(await page.isVisible('#png-resolution-field'), true);
+    assert.doesNotMatch(await mmWidth(), /mm$/);
+  });
+
   await check('UI: triangle presets, invalid-field highlight and empty-preview message', async () => {
     await page.click('.mode-btn[data-mode="2d"]');
     await choose('shape2d-type', 'triangle');

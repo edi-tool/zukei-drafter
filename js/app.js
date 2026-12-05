@@ -22,7 +22,7 @@ import {
 } from './geometry2d.js';
 import { NET_FACTORIES } from './nets.js';
 import { renderSvgString } from './render-svg.js';
-import { buildScene2D, buildScene3D, buildSceneCircular, buildSceneNet } from './scene-builder.js';
+import { buildScene2D, buildScene3D, buildSceneCircular, buildSceneNet, PX_PER_MM } from './scene-builder.js';
 import { downloadSvg, downloadPng, svgToPngBlob } from './export-png.js';
 import { encodeState, decodeState } from './url-state.js';
 
@@ -392,8 +392,19 @@ function currentStyle() {
     stroke: $('style-stroke').value,
     strokeWidth: strokeWidth > 0 ? strokeWidth : 2,
     fill,
+    fixedScale: realScaleMm() ? realScaleMm() * PX_PER_MM : null,
   };
 }
+
+/** mm per input unit in 実寸 mode, or null (自動 mode / invalid input). */
+function realScaleMm() {
+  if ($('size-mode').value !== 'real') return null;
+  const mm = readNumber($('scale-mm'));
+  return mm > 0 && mm <= 100 ? mm : null;
+}
+
+const pxToMm = (px) => (px * 25.4) / 96;
+const fmtMm = (px) => `${+pxToMm(px).toFixed(1)}`;
 
 // ---------- 2D ----------
 
@@ -729,11 +740,18 @@ function render() {
       );
     }
   }
-  current = scene ? { svg: renderSvgString(scene), width: scene.width, height: scene.height } : null;
+  const real = Boolean(realScaleMm());
+  current = scene
+    ? { svg: renderSvgString(scene, { physicalSize: real }), width: scene.width, height: scene.height, real }
+    : null;
   $('preview').innerHTML = current
     ? current.svg
     : '<p class="preview-empty">図形を描けません。左側の赤いメッセージの項目を確認してください。</p>';
-  $('preview-caption').textContent = current ? `${figureName()}（${current.width} × ${current.height} px 基準）` : '';
+  $('preview-caption').textContent = !current
+    ? ''
+    : current.real
+      ? `${figureName()}（実寸 ${fmtMm(current.width)} × ${fmtMm(current.height)} mm）`
+      : `${figureName()}（${current.width} × ${current.height} px 基準）`;
   markInvalidFields();
   updateExportInfo();
   writeUrlState();
@@ -741,6 +759,13 @@ function render() {
 
 function pngSize() {
   if (!current) return null;
+  if (current.real) {
+    const dpi = Number($('png-dpi').value);
+    const width = Math.round((current.width / 96) * dpi);
+    const height = Math.round((current.height / 96) * dpi);
+    const ok = (v) => v >= 16 && v <= MAX_PNG_SIDE;
+    return ok(width) && ok(height) ? { width, height, dpi } : null;
+  }
   const choice = $('png-resolution').value;
   const width =
     choice === 'custom'
@@ -752,7 +777,11 @@ function pngSize() {
 }
 
 function updateExportInfo() {
-  $('png-custom-width-field').hidden = $('png-resolution').value !== 'custom';
+  const real = $('size-mode').value === 'real';
+  $('scale-mm-field').hidden = !real;
+  $('png-dpi-field').hidden = !real;
+  $('png-resolution-field').hidden = real;
+  $('png-custom-width-field').hidden = real || $('png-resolution').value !== 'custom';
   const size = pngSize();
   $('btn-save-svg').disabled = !current;
   $('btn-copy-png').disabled = !size;
@@ -762,7 +791,9 @@ function updateExportInfo() {
   } else if (!size) {
     $('png-size-info').textContent = `出力サイズは縦横とも16〜${MAX_PNG_SIDE}pxの範囲になるよう指定してください。`;
   } else {
-    $('png-size-info').textContent = `出力サイズ: ${size.width} × ${size.height} px`;
+    $('png-size-info').textContent = size.dpi
+      ? `出力サイズ: ${size.width} × ${size.height} px（${size.dpi} dpi で ${fmtMm(current.width)} × ${fmtMm(current.height)} mm）`
+      : `出力サイズ: ${size.width} × ${size.height} px`;
   }
 }
 
@@ -860,6 +891,7 @@ function wireEvents() {
         outputWidth: size.width,
         outputHeight: size.height,
         background: $('png-background').value,
+        dpi: size.dpi,
       });
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
       flashDone($('btn-copy-png'), 'コピーしました', `PNG（${size.width} × ${size.height} px）をコピーしました`);
@@ -905,7 +937,7 @@ function wireEvents() {
     try {
       await downloadPng(
         current.svg,
-        { outputWidth: size.width, outputHeight: size.height, background: $('png-background').value },
+        { outputWidth: size.width, outputHeight: size.height, background: $('png-background').value, dpi: size.dpi },
         `${fileBaseName()}.png`,
       );
     } catch (err) {

@@ -391,7 +391,25 @@ Applies to original code; third-party materials and separately licensed content 
             <option value="white">白</option>
           </select>
         </div>
-        <div class="field"><span id="png-resolution-label">PNGの大きさ</span>
+        <div class="field"><span id="size-mode-label">図の大きさ</span>
+          <div class="chips" data-for="size-mode" aria-labelledby="size-mode-label"></div>
+          <select id="size-mode" hidden>
+            <option value="fit">自動（画面に合わせる）</option>
+            <option value="real">実寸（縮尺をそろえる）</option>
+          </select>
+        </div>
+        <label class="field" id="scale-mm-field" hidden><span>縮尺：入力値 1 = ○ mm</span>
+          <input type="number" required id="scale-mm" min="0.01" max="100" step="0.1" value="1" />
+        </label>
+        <div class="field" id="png-dpi-field" hidden><span id="png-dpi-label">PNGの解像度</span>
+          <div class="chips" data-for="png-dpi" aria-labelledby="png-dpi-label"></div>
+          <select id="png-dpi" hidden>
+            <option value="150">150 dpi</option>
+            <option value="350" selected>350 dpi</option>
+            <option value="600">600 dpi</option>
+          </select>
+        </div>
+        <div class="field" id="png-resolution-field"><span id="png-resolution-label">PNGの大きさ</span>
           <div class="chips" data-for="png-resolution" aria-labelledby="png-resolution-label"></div>
           <select id="png-resolution" hidden>
             <option value="1">1x</option>

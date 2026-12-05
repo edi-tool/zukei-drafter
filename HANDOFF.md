@@ -321,6 +321,11 @@ CHROMIUM_PATH=/path/to/chromium npm run test:e2e   # 既存の Chromium を使�
 
 ## 設計上の決定事項（変更する場合は理由を記録すること）
 
+* 「実寸」モード（縮尺固定）では `style.fixedScale`（px / 入力値1）で `computeFit` の
+  自動拡縮を止める。SVG の width/height だけを mm にし、viewBox は px のまま
+  （描画・注釈のコードは自動モードと共通）。PNG には `export-png.js` の
+  `setPngDpi` で pHYs チャンクを入れる。自動モードの出力は従来と同一。
+
 * 描画の正本は SVG。PNG は SVG → Canvas → `toBlob()`。
 * 投影はすべて線形写像（2×3 行列）で表す。これを崩すと楕円・輪郭線・
   視線方向の計算前提が崩れる。

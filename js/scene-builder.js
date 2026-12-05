@@ -25,6 +25,9 @@ import { polyhedronDimensionItems, curvedDimensionItems, hasDimensions3D } from 
 
 const DEFAULT_SIZE = 800;
 
+/** CSS px per mm (SVG user units are CSS px; 96 px = 1 in = 25.4 mm). */
+export const PX_PER_MM = 96 / 25.4;
+
 const DEFAULT_STYLE = {
   stroke: '#111111',
   strokeWidth: 2,
@@ -43,16 +46,23 @@ const DEFAULT_STYLE = {
  * scaled so that the padded figure's longer side is `size - 2 * margin`; with
  * no padding this is the plain "longer side = size - 2 * margin" rule.
  */
-export function computeFit(bbox, size, margin, pad = {}) {
+export function computeFit(bbox, size, margin, pad = {}, fixedScale = null) {
   const { left = 0, right = 0, top = 0, bottom = 0 } = pad;
   const spanX = bbox.maxX - bbox.minX;
   const spanY = bbox.maxY - bbox.minY;
-  const target = size - 2 * margin;
-  // Never let huge padding shrink the figure to nothing.
-  const room = (padSum) => Math.max(target * 0.2, target - padSum);
-  const byX = spanX > 0 ? room(left + right) / spanX : Infinity;
-  const byY = spanY > 0 ? room(top + bottom) / spanY : Infinity;
-  const scale = Number.isFinite(Math.min(byX, byY)) ? Math.min(byX, byY) : target;
+  let scale;
+  if (fixedScale > 0) {
+    // Fixed scale: one logical unit is always `fixedScale` px, so figures of
+    // different sizes keep their real proportions to each other (print use).
+    scale = fixedScale;
+  } else {
+    const target = size - 2 * margin;
+    // Never let huge padding shrink the figure to nothing.
+    const room = (padSum) => Math.max(target * 0.2, target - padSum);
+    const byX = spanX > 0 ? room(left + right) / spanX : Infinity;
+    const byY = spanY > 0 ? room(top + bottom) / spanY : Infinity;
+    scale = Number.isFinite(Math.min(byX, byY)) ? Math.min(byX, byY) : target;
+  }
   const width = Math.round(spanX * scale + 2 * margin + left + right);
   const height = Math.round(spanY * scale + 2 * margin + top + bottom);
   // Center inside the rounded canvas so rounding never clips the margin.
@@ -144,12 +154,12 @@ function shapeItems2D(mapped, closed, s) {
  * only grows, so this terminates. Shared by the 2D and 3D annotation layouts.
  * @param {(fit: ReturnType<typeof computeFit>) => {items: object[], bounds: object|null}} computeAnnotation
  */
-function fitWithPad(bbox, size, margin, computeAnnotation) {
+function fitWithPad(bbox, size, margin, computeAnnotation, fixedScale = null) {
   let pad = { left: 0, right: 0, top: 0, bottom: 0 };
   let fit;
   let ann;
   for (let round = 0; round < 8; round++) {
-    fit = computeFit(bbox, size, margin, pad);
+    fit = computeFit(bbox, size, margin, pad, fixedScale);
     ann = computeAnnotation(fit);
     // Nothing was drawn (e.g. right-angle marks on a figure without a 90° corner).
     if (!ann.bounds) break;
@@ -177,11 +187,11 @@ export function buildScene2D(points, closed, style = {}, annotation = null) {
   const s = { ...DEFAULT_STYLE, ...style };
   const bbox = bboxOfPoints(points);
   if (!hasAnnotations(annotation)) {
-    const fit = computeFit(bbox, s.size, s.margin);
+    const fit = computeFit(bbox, s.size, s.margin, {}, s.fixedScale);
     return scene(fit, s, shapeItems2D(points.map(fit.map), closed, s));
   }
   const options = { ...annotation, color: s.stroke, strokeWidth: s.strokeWidth };
-  const { fit, ann } = fitWithPad(bbox, s.size, s.margin, (fit) => annotate2D(points, closed, fit.map, options));
+  const { fit, ann } = fitWithPad(bbox, s.size, s.margin, (fit) => annotate2D(points, closed, fit.map, options), s.fixedScale);
   return scene(fit, s, [...shapeItems2D(points.map(fit.map), closed, s), ...ann.items]);
 }
 
@@ -247,7 +257,7 @@ export function buildSceneCircular(shape, style = {}, annotation = null) {
   const geom = { ...shape, center };
   const bbox = circularBBox(geom);
   if (!hasAnnotations(annotation)) {
-    const fit = computeFit(bbox, s.size, s.margin);
+    const fit = computeFit(bbox, s.size, s.margin, {}, s.fixedScale);
     return scene(fit, s, circularItems(geom, fit, s));
   }
   const options = { ...annotation, color: s.stroke, strokeWidth: s.strokeWidth };
@@ -260,8 +270,7 @@ export function buildSceneCircular(shape, style = {}, annotation = null) {
       return signedArea(outline) >= 0 ? 1 : -1;
     };
     const { fit, ann } = fitWithPad(bbox, s.size, s.margin, (fit) =>
-      annotate2D(path, false, fit.map, { ...options, names: ['A', 'O', 'B'], orientation: orientation(fit) }),
-    );
+      annotate2D(path, false, fit.map, { ...options, names: ['A', 'O', 'B'], orientation: orientation(fit) }), s.fixedScale);
     return scene(fit, s, [...circularItems(geom, fit, s), ...ann.items]);
   }
 
@@ -273,7 +282,7 @@ export function buildSceneCircular(shape, style = {}, annotation = null) {
       : [];
     const names = options.vertexNames ? [{ p: center, dir: [-0.6, -0.8], text: 'O' }] : [];
     return annotateSegments(dims, names, fit.map, showRadius ? [edge.map(fit.map)] : [], options);
-  });
+  }, s.fixedScale);
   const marks = [];
   if (showRadius || options.vertexNames) {
     const c = fit.map(center);
@@ -315,7 +324,7 @@ export function buildSceneNet(net, style = {}, options = {}, dimensions = null) 
   };
 
   if (!(dimensions && dimensions.show)) {
-    const fit = computeFit(bbox, s.size, s.margin);
+    const fit = computeFit(bbox, s.size, s.margin, {}, s.fixedScale);
     return scene(fit, s, figure(fit));
   }
   const o = { lengths: 'label', unit: '', decimals: 1, fontSize: 18, ...dimensions, color: s.stroke, strokeWidth: s.strokeWidth };
@@ -348,7 +357,7 @@ export function buildSceneNet(net, style = {}, options = {}, dimensions = null) 
     const dims = net.dims.map((d) => ({ ...d, text: text(d.value) }));
     const ann = annotateSegments(dims, points, fit.map, obstacles, o);
     return { items: [...extra, ...ann.items], bounds: ann.bounds };
-  });
+  }, s.fixedScale);
   const radiusLines = net.dims
     .filter((d) => d.radiusLine)
     .flatMap((d) => [
@@ -404,12 +413,11 @@ function buildPolyhedronScene(shape, matrix, viewDir, s, dimensions) {
   if (hasDimensions3D(dimensions)) {
     const dimOptions = { ...dimensions, color: s.stroke, strokeWidth: s.strokeWidth };
     const result = fitWithPad(bbox, s.size, s.margin, (fit) =>
-      polyhedronDimensionItems(shape, projected.map(fit.map), project(fit), hidden, dimOptions),
-    );
+      polyhedronDimensionItems(shape, projected.map(fit.map), project(fit), hidden, dimOptions), s.fixedScale);
     fit = result.fit;
     dimItems = result.ann.items;
   } else {
-    fit = computeFit(bbox, s.size, s.margin);
+    fit = computeFit(bbox, s.size, s.margin, {}, s.fixedScale);
   }
   const mapped = projected.map(fit.map);
 
@@ -443,11 +451,11 @@ function buildCurvedScene(outline, s, shape, matrix, dimensions) {
   let dimItems = [];
   if (hasDimensions3D(dimensions)) {
     const dimOptions = { ...dimensions, color: s.stroke, strokeWidth: s.strokeWidth };
-    const result = fitWithPad(bbox, s.size, s.margin, (fit) => curvedDimensionItems(shape.kind, shape, project(fit), dimOptions));
+    const result = fitWithPad(bbox, s.size, s.margin, (fit) => curvedDimensionItems(shape.kind, shape, project(fit), dimOptions), s.fixedScale);
     fit = result.fit;
     dimItems = result.ann.items;
   } else {
-    fit = computeFit(bbox, s.size, s.margin);
+    fit = computeFit(bbox, s.size, s.margin, {}, s.fixedScale);
   }
 
   const samples = [...outline.extraPoints];
