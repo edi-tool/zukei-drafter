@@ -27,6 +27,12 @@ import { downloadSvg, downloadPng, svgToPngBlob } from './export-png.js';
 import { encodeState, decodeState } from './url-state.js';
 
 const $ = (id) => document.getElementById(id);
+
+// 共有URLのハッシュを残したまま、本文へフォーカスを移す。
+document.querySelector('.skip-link').addEventListener('click', (event) => {
+  event.preventDefault();
+  $('main-content').focus();
+});
 const num = (id) => Number($(id).value);
 // <input type=number> reports "" (-> 0 via Number) for empty or malformed text.
 const escapeHtml = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
