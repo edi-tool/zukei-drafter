@@ -85,7 +85,8 @@ function buildChips(container) {
     chip.dataset.value = option.value;
     chip.setAttribute('role', 'radio');
     const icon = ICONS[option.value];
-    chip.innerHTML = (icon ? `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>` : '') + `<span>${option.textContent}</span>`;
+    chip.innerHTML = (icon ? `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>` : '') + '<span></span>';
+    chip.querySelector('span').textContent = option.textContent;
     chip.addEventListener('click', () => {
       if (select.value === option.value) return;
       select.value = option.value;
